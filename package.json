@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "node --test tests/portion.node.mjs && vitest run"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.88",
