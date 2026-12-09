@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { DataLoader } from "@/components/data-loader";
 import { SetupCheck } from "@/components/setup-check";
 import { AuthProvider } from "@/components/auth-provider";
 
 
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "NutriSnap AI - 智能饮食助手",
@@ -41,7 +39,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </head>
       <body 
-        className={`${inter.className} bg-zinc-100 min-h-screen font-sans antialiased`}
+        className="bg-zinc-100 min-h-screen font-sans antialiased"
         suppressHydrationWarning
       >
         <AuthProvider>
