@@ -1,3 +1,9 @@
+## 免密钥演示：从目测到份量校正
+
+不用注册或安装依赖：在仓库根目录运行 `python -m http.server 8000 --directory public`，打开 <http://localhost:8000/portion-demo/>。将米饭从 200 g 改为 100 g，估算从 260 变为 130 kcal；恢复即可比较。数据与图片示意均为合成，展示校正流程，不展示模型准确率。正式识别结果与演示共用校正函数。
+
+回归验证：`node --test tests/portion.node.mjs`。线上识别与保存仍需要按下文配置服务。
+
 # 🍽️ NutriSnap AI
 
 [![CI](https://github.com/Puss-M/NutriSnap/actions/workflows/ci.yml/badge.svg)](https://github.com/Puss-M/NutriSnap/actions/workflows/ci.yml)

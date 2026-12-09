@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { correctPortion } from '../public/portion-demo/portion.mjs'
 import { Slider } from '@/components/ui/slider'
 import { useAppStore, RecognizedFood } from '@/lib/store'
 import { getDeviceId } from '@/lib/supabase'
@@ -35,24 +36,18 @@ export function FoodResultDrawer({ open, onClose, onSaved }: FoodResultDrawerPro
   const handleWeightChange = (index: number, newWeight: number) => {
     setAdjustedFoods(prev => {
       const updated = [...prev]
-      const food = updated[index]
-      const originalFood = currentFoods[index]
-      const ratio = newWeight / originalFood.weight_g
-      
-      updated[index] = {
-        ...food,
-        weight_g: newWeight,
-        calories: Math.round(originalFood.calories * ratio),
-        protein: parseFloat((originalFood.protein * ratio).toFixed(1)),
-        carbs: parseFloat((originalFood.carbs * ratio).toFixed(1)),
-        fat: parseFloat((originalFood.fat * ratio).toFixed(1))
-      }
-      
+      const corrected = correctPortion(currentFoods[index], newWeight)
+      if (!corrected) return prev
+      updated[index] = corrected
       return updated
     })
   }
 
   const handleSaveAll = async () => {
+    if (adjustedFoods.some(food => !correctPortion(food, food.weight_g))) {
+      alert('识别结果缺少有效的重量或营养数据，请重新拍摄。')
+      return
+    }
     if (!adjustedFoods || adjustedFoods.length === 0) {
       alert('没有可保存的食物数据')
       return
@@ -125,7 +120,7 @@ export function FoodResultDrawer({ open, onClose, onSaved }: FoodResultDrawerPro
       <DrawerContent className="max-h-[90vh] bg-white">
         <DrawerHeader className="text-center pb-2">
           <DrawerTitle className="text-xl">🍽️ 识别结果</DrawerTitle>
-          <DrawerDescription>拖动滑块调整份量</DrawerDescription>
+          <DrawerDescription>照片不能确定重量或用油量。请校正份量，以下为估算值而非实测值。</DrawerDescription>
         </DrawerHeader>
         
         <div className="px-4 pb-6 overflow-y-auto space-y-4">
@@ -212,7 +207,8 @@ export function FoodResultDrawer({ open, onClose, onSaved }: FoodResultDrawerPro
                   value={[food.weight_g]}
                   onValueChange={(value) => handleWeightChange(index, value[0])}
                   min={10}
-                  max={Math.max(500, food.weight_g * 2)}
+                  max={Math.max(500, (currentFoods[index]?.weight_g ?? 0) * 2)}
+                  disabled={!correctPortion(currentFoods[index], currentFoods[index]?.weight_g ?? 0)}
                   step={10}
                   className="w-full"
                 />

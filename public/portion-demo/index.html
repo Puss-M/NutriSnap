@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>份量校正实验台 · NutriSnap</title>
+<style>body{margin:0;background:#eef5ed;color:#16372d;font:1.05rem/1.6 system-ui}main{max-width:34rem;margin:6vh auto;padding:2rem;background:white;border-radius:2rem}small{color:#286651;letter-spacing:.08em}figure{margin:1rem 0;padding:1.3rem;background:#f2f6e9;border-radius:1rem}figure span{font-size:3rem}input{width:100%;accent-color:#17654a}output{font-weight:700}button{padding:.55rem 1rem;border-radius:.5rem;background:white}h1{line-height:1.2}</style>
+<main><small>NUTRISNAP / 离线交互样例</small><h1>一份饭，到底是多少？</h1>
+<p>照片很难告诉我们食材的重量。用这份固定样例试试：如果实际只吃了半份，同一份估算会怎样变化？</p>
+<figure><span aria-hidden="true">🍚</span><figcaption>米饭 · 示意图，不是真实识别结果</figcaption></figure>
+<label for="grams">修改示例份量：<output id="weight" for="grams">200 g</output></label><input id="grams" type="range" min="10" max="400" step="10" value="200">
+<p aria-live="polite"><output id="result"></output></p><button type="button" id="reset">恢复原始份量</button>
+<p><small>合成演示数据，不调用视觉模型，不上传或保存记录。按份量等比例推算，不代表实测营养值。</small></p></main><script type="module" src="./demo.mjs"></script></html>

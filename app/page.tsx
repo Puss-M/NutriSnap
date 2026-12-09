@@ -56,6 +56,8 @@ export default function HomePage() {
           </Link>
         </header>
 
+        <a href="/portion-demo/index.html" className="text-emerald-700 underline">免登录体验：校正一份示例餐</a>
+
         {/* Core Dashboard Card - With Decorative Glows */}
         <section className="relative z-10">
           <div className="bg-white rounded-[2rem] p-8 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-zinc-100 relative overflow-hidden">
