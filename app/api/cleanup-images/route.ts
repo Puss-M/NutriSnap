@@ -22,7 +22,6 @@ export async function POST(req: Request) {
     const cutoffTime = new Date()
     cutoffTime.setHours(cutoffTime.getHours() - 24)
 
-    console.log('[Cleanup] Looking for images older than:', cutoffTime.toISOString())
 
     // Get logs with images older than 24 hours
     const { data: logsWithImages, error: fetchError } = await supabase
@@ -37,7 +36,6 @@ export async function POST(req: Request) {
     }
 
     if (!logsWithImages || logsWithImages.length === 0) {
-      console.log('[Cleanup] No old images found')
       return NextResponse.json({ 
         success: true, 
         message: 'No images to clean up',
@@ -45,7 +43,6 @@ export async function POST(req: Request) {
       })
     }
 
-    console.log(`[Cleanup] Found ${logsWithImages.length} old images to delete`)
 
     // Extract file paths from URLs and delete from storage
     const deletePromises = logsWithImages.map(async (log) => {
@@ -79,7 +76,6 @@ export async function POST(req: Request) {
     const results = await Promise.all(deletePromises)
     const deletedCount = results.filter(Boolean).length
 
-    console.log(`[Cleanup] Successfully deleted ${deletedCount} images`)
 
     return NextResponse.json({
       success: true,
@@ -88,9 +84,9 @@ export async function POST(req: Request) {
       timestamp: new Date().toISOString()
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Cleanup] Unexpected error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 })
   }
 }
 

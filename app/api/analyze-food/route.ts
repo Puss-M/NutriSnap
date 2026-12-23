@@ -16,7 +16,6 @@ interface FoodItem {
 }
 
 function getMockFoodData(context?: string): { foods: FoodItem[] } {
-  console.log('[AI Fallback] Using mock data from nutrition database')
   
   const suggested = getSuggestedFoods(context || '', Math.floor(Math.random() * 2) + 1)
   
@@ -58,7 +57,6 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    console.log('[AI Service] Calling vision model for food recognition...')
 
     // Direct API call to SiliconFlow Vision Model
     const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
@@ -114,7 +112,6 @@ export async function POST(req: NextRequest) {
     const data = await response.json()
     const aiContent = data.choices?.[0]?.message?.content || ''
     
-    console.log('[AI Service] Raw response:', aiContent)
 
     // Try to parse JSON from response
     try {
@@ -123,7 +120,6 @@ export async function POST(req: NextRequest) {
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0])
         if (parsed.foods && Array.isArray(parsed.foods)) {
-          console.log('[AI Service] Successfully recognized foods:', parsed.foods.length)
           return NextResponse.json(parsed)
         }
       }
@@ -138,14 +134,14 @@ export async function POST(req: NextRequest) {
       _reason: 'AI response parse failed'
     })
     
-  } catch (error: any) {
-    console.error('[AI Service] Food recognition error:', error.message)
-    
+  } catch (error: unknown) {
+    console.error('[AI Service] Food recognition error:', error instanceof Error ? error.message : String(error))
+
     return NextResponse.json({
       ...getMockFoodData(requestBody.context),
       _useMock: true,
       _reason: 'AI服务暂时不可用',
-      _errorType: error.name || 'Unknown'
+      _errorType: error instanceof Error ? error.name : 'Unknown'
     })
   }
 }

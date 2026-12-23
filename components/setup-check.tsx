@@ -1,16 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { isConfigured } from '@/lib/supabase'
 
 export function SetupCheck({ children }: { children: React.ReactNode }) {
-  const [showSetup, setShowSetup] = useState(false)
-
-  useEffect(() => {
-    setShowSetup(!isConfigured)
-  }, [])
+  const [showSetup] = useState(!isConfigured)
 
   if (showSetup) {
     return (

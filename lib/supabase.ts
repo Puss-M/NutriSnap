@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type Session } from '@supabase/supabase-js'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDUxOTI4MDAsImV4cCI6MTk2MDc2ODgwMH0.placeholder'
@@ -9,6 +9,135 @@ export const isConfigured =
   !supabaseAnonKey.includes('placeholder')
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+
+// ============ DEMO MODE ============
+// A zero-setup local mode for visitors who just want to try the product:
+// clicking “先体验一下” stores a flag and keeps profile + logs in this browser.
+// Nothing here is used for signed-in accounts.
+
+const DEMO_FLAG_KEY = 'nutrisnap:demo-mode'
+const DEMO_LOGS_KEY = 'nutrisnap:demo-logs'
+const DEMO_PROFILE_KEY = 'nutrisnap:demo-profile'
+
+function readJson<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage can be full or blocked; the demo keeps working for this page view.
+  }
+}
+
+export function isDemoMode(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(DEMO_FLAG_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function demoTodayAt(hours: number, minutes: number): string {
+  const d = new Date()
+  d.setHours(hours, minutes, 0, 0)
+  return d.toISOString()
+}
+
+function createDemoProfile(): Profile {
+  const now = new Date().toISOString()
+  return {
+    id: 'demo-profile',
+    device_id: getDeviceId(),
+    email: 'demo@nutrisnap.local',
+    is_vip: true,
+    vip_expiry: null,
+    daily_calories_target: 2037,
+    weight: 55,
+    height: 164,
+    age: 20,
+    gender: '女',
+    activity_level: '中度活动 (每周3-5次)',
+    goal: '维持',
+    body_fat: undefined,
+    created_at: now,
+    updated_at: now,
+  }
+}
+
+function createDemoLogs(): FoodLog[] {
+  const deviceId = getDeviceId()
+  const seeds = [
+    { food_name: '燕麦酸奶碗', calories: 380, protein: 18, carbs: 52, fat: 11, weight_g: 320, context_tag: '食堂', confidence: 0.92, at: [8, 12] },
+    { food_name: '香煎鸡胸糙米饭', calories: 620, protein: 46, carbs: 68, fat: 18, weight_g: 420, context_tag: '食堂', confidence: 0.95, at: [12, 24] },
+    { food_name: '希腊酸奶坚果杯', calories: 190, protein: 12, carbs: 14, fat: 9, weight_g: 180, context_tag: '便利店', confidence: 0.9, at: [15, 40] },
+  ] as const
+
+  return seeds
+    .map((s, index) => ({
+      id: `demo-seed-${index + 1}`,
+      user_id: null,
+      device_id: deviceId,
+      image_url: null,
+      food_name: s.food_name,
+      calories: s.calories,
+      protein: s.protein,
+      carbs: s.carbs,
+      fat: s.fat,
+      weight_g: s.weight_g,
+      context_tag: s.context_tag,
+      confidence: s.confidence,
+      created_at: demoTodayAt(s.at[0], s.at[1]),
+    }))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+}
+
+/** Enter the browser-local demo: seeds a sample day and never calls Supabase. */
+export function enterDemoMode(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(DEMO_FLAG_KEY, '1')
+  } catch {
+    return
+  }
+  if (!readJson<Profile>(DEMO_PROFILE_KEY)) writeJson(DEMO_PROFILE_KEY, createDemoProfile())
+  if (!readJson<FoodLog[]>(DEMO_LOGS_KEY)) writeJson(DEMO_LOGS_KEY, createDemoLogs())
+}
+
+export function leaveDemoMode(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(DEMO_FLAG_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+function getDemoProfile(): Profile {
+  const existing = readJson<Profile>(DEMO_PROFILE_KEY)
+  if (existing) return existing
+  const profile = createDemoProfile()
+  writeJson(DEMO_PROFILE_KEY, profile)
+  return profile
+}
+
+function getDemoLogs(): FoodLog[] {
+  const logs = readJson<FoodLog[]>(DEMO_LOGS_KEY)
+  if (logs) return logs
+  const seeded = createDemoLogs()
+  writeJson(DEMO_LOGS_KEY, seeded)
+  return seeded
+}
 
 
 // ============ AUTH FUNCTIONS ============
@@ -30,23 +159,29 @@ export async function signIn(email: string, password: string) {
     password,
   })
   if (error) throw error
+  leaveDemoMode()
   return data
 }
 
 // Sign out
 export async function signOut() {
+  if (isDemoMode()) {
+    leaveDemoMode()
+    return
+  }
   const { error } = await supabase.auth.signOut()
   if (error) throw error
 }
 
 // Get current user
 export async function getUser() {
+  if (isDemoMode()) return null
   const { data: { user } } = await supabase.auth.getUser()
   return user
 }
 
 // Listen to auth state changes
-export function onAuthStateChange(callback: (event: string, session: any) => void) {
+export function onAuthStateChange(callback: (event: string, session: Session | null) => void) {
   return supabase.auth.onAuthStateChange(callback)
 }
 
@@ -69,7 +204,7 @@ export interface Profile {
   gender: string           // '男' or '女'
   activity_level: string
   goal: string             // '增肌', '减脂', '维持'
-  body_fat?: number        // Optional body fat percentage
+  body_fat?: number | null // Optional body fat percentage
   
   created_at: string
   updated_at: string
@@ -110,6 +245,7 @@ export function getDeviceId(): string {
 
 // Get or create user profile (supports both auth users and anonymous device users)
 export async function getUserProfile(): Promise<Profile | null> {
+  if (isDemoMode()) return getDemoProfile()
   const deviceId = getDeviceId()
   
   // First, check if user is logged in
@@ -132,7 +268,7 @@ export async function getUserProfile(): Promise<Profile | null> {
       .eq('device_id', deviceId)
       .maybeSingle()
     
-    console.log('[getUserProfile] existingByDevice:', existingByDevice, 'error:', error)
+    void error
     
     if (existingByDevice) {
       // Link this profile to the authenticated user
@@ -143,7 +279,7 @@ export async function getUserProfile(): Promise<Profile | null> {
         .select()
         .maybeSingle()
       
-      console.log('[getUserProfile] Linked profile to user:', updated, updateError)
+      void updateError
       return updated || existingByDevice
     }
     
@@ -180,6 +316,28 @@ export async function getUserProfile(): Promise<Profile | null> {
   }
 }
 
+/** Persist profile changes for both real accounts and the local demo. */
+export async function updateUserProfile(patch: Partial<Profile>): Promise<Profile | null> {
+  if (isDemoMode()) {
+    const next = { ...getDemoProfile(), ...patch, updated_at: new Date().toISOString() }
+    writeJson(DEMO_PROFILE_KEY, next)
+    return next
+  }
+
+  const profile = await getUserProfile()
+  if (!profile) return null
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', profile.id)
+    .select()
+    .maybeSingle()
+
+  if (error) throw error
+  return data
+}
+
 // Link anonymous profile to authenticated user (call after login)
 export async function linkProfileToUser(userId: string, email: string): Promise<void> {
   const deviceId = getDeviceId()
@@ -205,6 +363,17 @@ export async function linkProfileToUser(userId: string, email: string): Promise<
 // ============ FOOD LOG FUNCTIONS ============
 
 export async function saveFoodLog(log: Omit<FoodLog, 'id' | 'created_at' | 'user_id'>) {
+  if (isDemoMode()) {
+    const entry: FoodLog = {
+      ...log,
+      id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      user_id: null,
+      created_at: new Date().toISOString(),
+    }
+    writeJson(DEMO_LOGS_KEY, [entry, ...getDemoLogs()])
+    return entry
+  }
+
   const user = await getUser()
   
   const { data, error } = await supabase
@@ -221,6 +390,13 @@ export async function saveFoodLog(log: Omit<FoodLog, 'id' | 'created_at' | 'user
 }
 
 export async function getTodayLogs(): Promise<FoodLog[]> {
+  if (isDemoMode()) {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    const startIso = start.toISOString()
+    return getDemoLogs().filter((log) => log.created_at >= startIso)
+  }
+
   const user = await getUser()
   const deviceId = getDeviceId()
   const today = new Date()
@@ -246,6 +422,7 @@ export async function getTodayLogs(): Promise<FoodLog[]> {
 // ============ STORAGE FUNCTIONS ============
 
 export async function uploadFoodImage(file: File): Promise<string | null> {
+  if (isDemoMode()) return null
   const user = await getUser()
   const folder = user?.id || getDeviceId()
   const fileName = `${folder}/${Date.now()}_${file.name}`
@@ -265,4 +442,3 @@ export async function uploadFoodImage(file: File): Promise<string | null> {
   
   return publicUrl
 }
-

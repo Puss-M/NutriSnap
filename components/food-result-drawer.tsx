@@ -1,252 +1,268 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from 'react'
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Slider } from '@/components/ui/slider'
-import { useAppStore, RecognizedFood } from '@/lib/store'
-import { getDeviceId } from '@/lib/supabase'
-import { Check, Flame, CircleDot } from 'lucide-react'
+import { useState } from "react";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { Slider } from "@/components/ui/slider";
+import { CountUp } from "@/components/count-up";
+import { AlertCircle, Check, Loader2, Sparkles } from "lucide-react";
+import { useAppStore, type RecognizedFood } from "@/lib/store";
+import { getDeviceId, isDemoMode, saveFoodLog } from "@/lib/supabase";
 
 interface FoodResultDrawerProps {
-  open: boolean
-  onClose: () => void
-  onSaved?: () => void
+  open: boolean;
+  onClose: () => void;
+  onSaved?: () => void;
 }
 
 export function FoodResultDrawer({ open, onClose, onSaved }: FoodResultDrawerProps) {
-  const { currentFoods, currentImageUrl, currentContext } = useAppStore()
-  const [adjustedFoods, setAdjustedFoods] = useState<RecognizedFood[]>([])
-  const [isSaving, setIsSaving] = useState(false)
-
-  // Debug logging
-  console.log('[Drawer] open:', open, 'currentFoods:', currentFoods?.length, 'adjustedFoods:', adjustedFoods?.length)
-
-  // FIX: Use useEffect to sync adjustedFoods when currentFoods changes
-  useEffect(() => {
-    console.log('[Drawer Effect] currentFoods changed:', currentFoods)
-    if (currentFoods && currentFoods.length > 0) {
-      setAdjustedFoods([...currentFoods])
-      console.log('[Drawer Effect] Updated adjustedFoods:', currentFoods.length)
-    }
-  }, [currentFoods])
+  const { currentFoods, currentImageUrl, currentContext } = useAppStore();
+  // HomePage remounts this drawer (key={resultId}) whenever a new result arrives.
+  const [adjustedFoods, setAdjustedFoods] = useState<RecognizedFood[]>(() =>
+    currentFoods ? [...currentFoods] : [],
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleWeightChange = (index: number, newWeight: number) => {
-    setAdjustedFoods(prev => {
-      const updated = [...prev]
-      const food = updated[index]
-      const originalFood = currentFoods[index]
-      const ratio = newWeight / originalFood.weight_g
-      
+    setAdjustedFoods((previous) => {
+      const original = currentFoods[index];
+      if (!original || original.weight_g <= 0) return previous;
+      const updated = [...previous];
+      const ratio = newWeight / original.weight_g;
       updated[index] = {
-        ...food,
+        ...updated[index],
         weight_g: newWeight,
-        calories: Math.round(originalFood.calories * ratio),
-        protein: parseFloat((originalFood.protein * ratio).toFixed(1)),
-        carbs: parseFloat((originalFood.carbs * ratio).toFixed(1)),
-        fat: parseFloat((originalFood.fat * ratio).toFixed(1))
-      }
-      
-      return updated
-    })
-  }
+        calories: Math.round(original.calories * ratio),
+        protein: Math.round(original.protein * ratio * 10) / 10,
+        carbs: Math.round(original.carbs * ratio * 10) / 10,
+        fat: Math.round(original.fat * ratio * 10) / 10,
+      };
+      return updated;
+    });
+  };
 
   const handleSaveAll = async () => {
-    if (!adjustedFoods || adjustedFoods.length === 0) {
-      alert('没有可保存的食物数据')
-      return
+    if (adjustedFoods.length === 0) {
+      setSaveError("没有可保存的食物数据");
+      return;
     }
-    
-    setIsSaving(true)
-    
+
+    setIsSaving(true);
+    setSaveError(null);
+
     try {
-      const deviceId = getDeviceId()
-      
-      const response = await fetch('/api/save-food', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          device_id: deviceId,
-          foods: adjustedFoods.map(food => ({
+      const deviceId = getDeviceId();
+
+      if (isDemoMode()) {
+        // Local demo: store directly in this browser, no Supabase round-trip.
+        for (const food of adjustedFoods) {
+          await saveFoodLog({
             device_id: deviceId,
+            image_url: null,
             food_name: food.name,
             calories: food.calories,
             protein: food.protein,
             carbs: food.carbs,
             fat: food.fat,
             weight_g: food.weight_g,
-            image_url: currentImageUrl,
             context_tag: currentContext,
-            confidence: food.confidence
-          }))
-        })
-      })
-
-      const data = await response.json()
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Save failed')
-      }
-      
-      console.log('[Save] Success:', data)
-      console.log('[Drawer] About to call onSaved callback...')
-      if (onSaved) {
-        console.log('[Drawer] onSaved exists, calling it now')
-        await onSaved()
-        console.log('[Drawer] onSaved completed')
+            confidence: food.confidence,
+          });
+        }
       } else {
-        console.log('[Drawer] onSaved is undefined!')
-      }
-      onClose()
-    } catch (error: any) {
-      console.error('Save error:', error)
-      alert('保存失败: ' + (error.message || '请重试'))
-    } finally {
-      setIsSaving(false)
-    }
-  }
+        const response = await fetch("/api/save-food", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            device_id: deviceId,
+            foods: adjustedFoods.map((food) => ({
+              device_id: deviceId,
+              food_name: food.name,
+              calories: food.calories,
+              protein: food.protein,
+              carbs: food.carbs,
+              fat: food.fat,
+              weight_g: food.weight_g,
+              image_url: currentImageUrl,
+              context_tag: currentContext,
+              confidence: food.confidence,
+            })),
+          }),
+        });
 
-  // Calculate totals
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || "保存失败，请稍后重试");
+      }
+
+      await onSaved?.();
+      onClose();
+    } catch (error: unknown) {
+      setSaveError(error instanceof Error ? error.message : "保存失败，请稍后重试");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const totals = adjustedFoods.reduce(
     (acc, food) => ({
       calories: acc.calories + food.calories,
       protein: acc.protein + food.protein,
       carbs: acc.carbs + food.carbs,
-      fat: acc.fat + food.fat
+      fat: acc.fat + food.fat,
     }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 }
-  )
+    { calories: 0, protein: 0, carbs: 0, fat: 0 },
+  );
 
-  if (!currentFoods || currentFoods.length === 0) return null
+  if (!currentFoods || currentFoods.length === 0) return null;
+
+  const summaryMacros = [
+    { label: "蛋白质", value: totals.protein, color: "#7fcba7" },
+    { label: "碳水", value: totals.carbs, color: "#e8be76" },
+    { label: "脂肪", value: totals.fat, color: "#e39b8d" },
+  ];
 
   return (
     <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DrawerContent className="max-h-[90vh] bg-white">
-        <DrawerHeader className="text-center pb-2">
-          <DrawerTitle className="text-xl">🍽️ 识别结果</DrawerTitle>
-          <DrawerDescription>拖动滑块调整份量</DrawerDescription>
+      <DrawerContent className="max-h-[92dvh] rounded-t-[30px] border-0 bg-paper p-0 outline-none">
+        <DrawerHeader className="px-6 pb-1 pt-6 text-left">
+          <DrawerTitle className="text-[21px] font-semibold tracking-tight text-ink">
+            识别结果
+          </DrawerTitle>
+          <DrawerDescription className="mt-1 text-[12.5px] text-ink-soft">
+            拖动份量滑块，确认后加入今日饮食
+          </DrawerDescription>
         </DrawerHeader>
-        
-        <div className="px-4 pb-6 overflow-y-auto space-y-4">
-          {/* Food Image */}
+
+        <div className="space-y-3.5 overflow-y-auto px-5 pb-8 pt-3">
           {currentImageUrl && (
-            <div className="relative rounded-xl overflow-hidden">
-              <img 
-                src={currentImageUrl} 
-                alt="Food" 
-                className="w-full h-40 object-cover"
-              />
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
-                <p className="text-white text-sm font-medium">
-                  识别到 {adjustedFoods.length} 种食物
-                </p>
+            <div className="relative overflow-hidden rounded-[24px] bg-ink">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={currentImageUrl} alt="刚拍摄的食物" className="h-44 w-full object-cover" />
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/[0.65] to-transparent px-4 pb-3 pt-10 text-[11.5px] text-white/95">
+                <span>{currentContext || "这一餐"}</span>
+                <span>识别到 {adjustedFoods.length} 种食物</span>
               </div>
             </div>
           )}
 
-          {/* Total Summary Card */}
-          <Card className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-200">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-emerald-800">本餐总计</span>
-              <span className="text-2xl font-bold text-emerald-600">{totals.calories} kcal</span>
+          <section aria-label="本餐合计" className="rounded-[24px] bg-ink px-5 py-4 text-[#f3f1ea]">
+            <div className="flex items-end justify-between">
+              <span className="text-[12px] tracking-[0.08em] text-[#a9bdb1]">本餐合计</span>
+              <span className="flex items-baseline gap-1.5">
+                <CountUp
+                  value={totals.calories}
+                  className="tabular text-[34px] font-semibold leading-none tracking-[-0.03em]"
+                />
+                <span className="text-[12px] text-[#a9bdb1]">kcal</span>
+              </span>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-white/60 rounded-lg p-2">
-                <div className="flex items-center justify-center gap-1 text-pink-600">
-                  <span>🥩</span>
-                  <span className="font-bold">{totals.protein.toFixed(1)}g</span>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
+              {summaryMacros.map((macro) => (
+                <div key={macro.label}>
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#a9bdb1]">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: macro.color }}
+                    />
+                    {macro.label}
+                  </div>
+                  <div className="tabular mt-1 text-[15px] font-medium">
+                    {macro.value.toFixed(1)}
+                    <span className="ml-0.5 text-[11px] font-normal text-[#a9bdb1]">g</span>
+                  </div>
                 </div>
-                <span className="text-xs text-zinc-500">蛋白质</span>
-              </div>
-              <div className="bg-white/60 rounded-lg p-2">
-                <div className="flex items-center justify-center gap-1 text-amber-600">
-                  <span>🌾</span>
-                  <span className="font-bold">{totals.carbs.toFixed(1)}g</span>
-                </div>
-                <span className="text-xs text-zinc-500">碳水</span>
-              </div>
-              <div className="bg-white/60 rounded-lg p-2">
-                <div className="flex items-center justify-center gap-1 text-orange-600">
-                  <span>💧</span>
-                  <span className="font-bold">{totals.fat.toFixed(1)}g</span>
-                </div>
-                <span className="text-xs text-zinc-500">脂肪</span>
-              </div>
+              ))}
             </div>
-          </Card>
-          
-          {/* Individual Food Cards */}
+          </section>
+
           {adjustedFoods.map((food, index) => (
-            <Card key={index} className="p-4 space-y-3 border-zinc-200">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-semibold text-base">{food.name}</h3>
+            <article key={`${food.name}-${index}`} className="rounded-[24px] border border-line/80 bg-paper p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-[15.5px] font-semibold tracking-tight text-ink">{food.name}</h3>
+                  <p className="tabular mt-1 text-[11.5px] text-ink-soft">
+                    蛋白 {food.protein.toFixed(1)} g · 碳水 {food.carbs.toFixed(1)} g · 脂肪{" "}
+                    {food.fat.toFixed(1)} g
+                  </p>
                   {food.confidence < 0.7 && (
-                    <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                      置信度 {Math.round(food.confidence * 100)}%
-                    </span>
+                    <p className="mt-1.5 inline-flex rounded-full bg-fat/10 px-2 py-0.5 text-[10.5px] font-medium text-fat">
+                      估算置信度 {Math.round(food.confidence * 100)}%
+                    </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1 text-orange-500">
-                  <Flame size={16} />
-                  <span className="font-bold text-lg">{food.calories}</span>
-                  <span className="text-xs text-zinc-400">kcal</span>
+                <div className="shrink-0 text-right">
+                  <div className="tabular text-[19px] font-semibold leading-none tracking-tight text-ink">
+                    {food.calories}
+                  </div>
+                  <div className="mt-1 text-[10.5px] text-ink-soft">kcal</div>
                 </div>
               </div>
 
-              {/* Macros Row */}
-              <div className="flex gap-3 text-sm">
-                <span className="text-pink-600">蛋白 {food.protein}g</span>
-                <span className="text-amber-600">碳水 {food.carbs}g</span>
-                <span className="text-orange-600">脂肪 {food.fat}g</span>
-              </div>
-
-              {/* Weight Slider */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs text-zinc-500">
-                  <span>份量调整</span>
-                  <span className="font-medium text-zinc-700">{food.weight_g}g</span>
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="text-ink-soft">份量</span>
+                  <span className="tabular font-medium text-ink">{food.weight_g} g</span>
                 </div>
                 <Slider
                   value={[food.weight_g]}
                   onValueChange={(value) => handleWeightChange(index, value[0])}
                   min={10}
-                  max={Math.max(500, food.weight_g * 2)}
+                  max={Math.max(500, Math.ceil((food.weight_g * 2) / 10) * 10)}
                   step={10}
-                  className="w-full"
+                  aria-label={`调整${food.name}的份量`}
+                  className="mt-2.5 w-full"
                 />
               </div>
 
               {food.tips && (
-                <p className="text-xs text-zinc-500 bg-zinc-50 p-2 rounded-lg">
-                  💡 {food.tips}
+                <p className="mt-3.5 flex items-start gap-2 rounded-[14px] bg-canvas px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
+                  <Sparkles size={13} className="mt-0.5 shrink-0 text-primary" />
+                  <span>{food.tips}</span>
                 </p>
               )}
-            </Card>
+            </article>
           ))}
 
-          {/* Save Button */}
-          <Button 
-            onClick={handleSaveAll} 
-            className="w-full h-14 text-lg bg-emerald-600 hover:bg-emerald-700 rounded-xl" 
-            size="lg"
+          {saveError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-[18px] border border-fat/30 bg-fat/10 px-4 py-3 text-[12.5px] leading-relaxed text-ink"
+            >
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-fat" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSaveAll}
             disabled={isSaving || adjustedFoods.length === 0}
+            className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[20px] bg-ink text-[15px] font-medium text-[#f3f1ea] shadow-[0_22px_40px_-24px_rgba(23,32,27,0.9)] transition-all duration-200 hover:bg-primary active:scale-[0.985] disabled:pointer-events-none disabled:opacity-60"
           >
             {isSaving ? (
-              <span className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                保存中...
-              </span>
+              <>
+                <Loader2 size={17} className="animate-spin" />
+                保存中…
+              </>
             ) : (
-              <span className="flex items-center gap-2">
-                <Check className="h-5 w-5" />
-                吃进肚里 🍴
-              </span>
+              <>
+                <Check size={17} />
+                加入今日饮食
+              </>
             )}
-          </Button>
+          </button>
+          <p className="pt-0.5 text-center text-[11px] text-ink-soft">
+            保存后可在「统计」里查看今天的全部记录
+          </p>
         </div>
       </DrawerContent>
     </Drawer>
-  )
+  );
 }
