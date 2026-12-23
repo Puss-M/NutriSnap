@@ -18,6 +18,7 @@ interface AppState {
   isVIP: boolean
   
   // Current food recognition result
+  resultId: number
   currentFoods: RecognizedFood[]
   currentImageUrl: string | null
   currentContext: string | null
@@ -50,6 +51,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   lastUsageDate: new Date().toDateString(),
   isVIP: false,
   
+  resultId: 0,
   currentFoods: [],
   currentImageUrl: null,
   currentContext: null,
@@ -80,11 +82,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   
   setVIP: (status: boolean) => set({ isVIP: status }),
   
-  setFoodResult: (foods, imageUrl, context) => set({
+  setFoodResult: (foods, imageUrl, context) => set((state) => ({
     currentFoods: foods,
     currentImageUrl: imageUrl,
-    currentContext: context
-  }),
+    currentContext: context,
+    resultId: state.resultId + 1
+  })),
   
   clearFoodResult: () => set({
     currentFoods: [],

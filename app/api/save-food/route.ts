@@ -69,10 +69,10 @@ export async function POST(req: NextRequest) {
       data: results 
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Save Food] Exception:', error)
     return NextResponse.json({ 
-      error: error.message 
+      error: error instanceof Error ? error.message : String(error) 
     }, { status: 500 })
   }
 }

@@ -1,92 +1,67 @@
-'use client'
+"use client";
 
-import { Card } from '@/components/ui/card'
-import { useAppStore } from '@/lib/store'
-import { ArrowDown } from 'lucide-react'
+import { useAppStore } from "@/lib/store";
+
+const MACROS = [
+  { key: "protein", name: "蛋白质", color: "#17865c" },
+  { key: "carbs", name: "碳水化合物", color: "#c58a2c" },
+  { key: "fat", name: "脂肪", color: "#c46857" },
+] as const;
 
 export function MacroDeficitCard() {
-  const { 
-    todayProtein, todayCarbs, todayFat,
-    proteinTarget, carbsTarget, fatTarget 
-  } = useAppStore()
-  
-  const deficits = {
-    protein: Math.max(0, proteinTarget - todayProtein),
-    carbs: Math.max(0, carbsTarget - todayCarbs),
-    fat: Math.max(0, fatTarget - todayFat)
-  }
-  
-  const macros = [
-    { 
-      name: '蛋白质', 
-      emoji: '💊',
-      consumed: todayProtein,
-      target: proteinTarget,
-      deficit: deficits.protein, 
-      color: 'bg-blue-500', 
-      lightBg: 'bg-blue-50', 
-      textColor: 'text-blue-600',
-      deficitColor: 'text-red-500'
-    },
-    { 
-      name: '碳水', 
-      emoji: '🥖',
-      consumed: todayCarbs,
-      target: carbsTarget,
-      deficit: deficits.carbs, 
-      color: 'bg-amber-500', 
-      lightBg: 'bg-amber-50', 
-      textColor: 'text-amber-600',
-      deficitColor: 'text-red-500'
-    },
-    { 
-      name: '脂肪', 
-      emoji: '🧈',
-      consumed: todayFat,
-      target: fatTarget,
-      deficit: deficits.fat, 
-      color: 'bg-pink-500', 
-      lightBg: 'bg-pink-50', 
-      textColor: 'text-pink-600',
-      deficitColor: 'text-red-500'
-    }
-  ]
-  
+  const { todayProtein, todayCarbs, todayFat, proteinTarget, carbsTarget, fatTarget } = useAppStore();
+
+  const consumedByKey = { protein: todayProtein, carbs: todayCarbs, fat: todayFat };
+  const targetByKey = { protein: proteinTarget, carbs: carbsTarget, fat: fatTarget };
+
   return (
-    <Card className="p-4">
-      <h3 className="text-sm font-bold text-zinc-700 mb-3">📊 今日营养摄入</h3>
-      <div className="space-y-3">
-        {macros.map((macro) => (
-          <div key={macro.name} className={`${macro.lightBg} rounded-xl p-3`}>
-            {/* Header: emoji + name */}
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-lg">{macro.emoji}</span>
-                <span className="font-bold text-zinc-700 text-sm">{macro.name}</span>
-              </div>
-              {/* Fraction format: consumed/target */}
-              <div className="text-sm font-bold text-zinc-600">
-                {Math.round(macro.consumed)}/{macro.target}g
-              </div>
-            </div>
-            
-            {/* Deficit with red arrow (if any) */}
-            {macro.deficit > 0 && (
-              <div className={`flex items-center gap-1.5 ${macro.deficitColor} text-sm font-bold`}>
-                <ArrowDown size={16} strokeWidth={2.5} />
-                <span>还需 {Math.round(macro.deficit)}g</span>
-              </div>
-            )}
-            
-            {/* Completed indicator */}
-            {macro.deficit === 0 && (
-              <div className="flex items-center gap-1.5 text-emerald-600 text-sm font-bold">
-                <span>✓ 已完成目标</span>
-              </div>
-            )}
-          </div>
-        ))}
+    <section
+      aria-labelledby="macros-title"
+      className="rounded-[28px] border border-line/80 bg-paper p-5 shadow-[0_1px_0_rgba(23,32,27,0.02),0_24px_50px_-38px_rgba(23,32,27,0.35)]"
+    >
+      <div className="flex items-baseline justify-between">
+        <h2 id="macros-title" className="text-[15px] font-semibold tracking-tight">
+          营养素
+        </h2>
+        <span className="text-[12px] text-ink-soft">距离今日目标</span>
       </div>
-    </Card>
-  )
+
+      <div className="mt-5 space-y-5">
+        {MACROS.map((macro) => {
+          const consumed = consumedByKey[macro.key];
+          const target = Math.max(1, targetByKey[macro.key]);
+          const percent = Math.min(100, (consumed / target) * 100);
+          const remaining = Math.max(0, target - consumed);
+          return (
+            <div key={macro.key}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: macro.color }}
+                  />
+                  {macro.name}
+                </span>
+                <span className="tabular text-[12.5px] text-ink-soft">
+                  <span className="font-semibold text-ink">{Math.round(consumed)}</span>
+                  <span className="mx-0.5 text-ink-soft/70">/</span>
+                  {Math.round(target)} g
+                </span>
+              </div>
+              <div className="mt-2.5 h-[6px] overflow-hidden rounded-full bg-ink/[0.06]">
+                <div
+                  className="h-full rounded-full transition-[width] duration-1000 ease-out"
+                  style={{ width: `${percent}%`, backgroundColor: macro.color }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11.5px] leading-none text-ink-soft">
+                {remaining > 0 ? `还差 ${Math.round(remaining)} g` : "已达到今日目标"}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }

@@ -1,149 +1,230 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { Camera, Bot, FileText } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/lib/store'
-import { ScenarioPills } from '@/components/scenario-pills'
-import { CameraCapture } from '@/components/camera-capture'
-import { FoodResultDrawer } from '@/components/food-result-drawer'
-import { PaywallDialog } from '@/components/paywall-dialog'
-import { MacroDeficitCard } from '@/components/macro-deficit-card'
-import { getTodayLogs } from '@/lib/supabase'
-import Link from 'next/link'
+import { useCallback, useState } from "react";
+import Link from "next/link";
+import { BarChart3, Bot, Camera, ChevronRight, UserRound } from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import { getTodayLogs } from "@/lib/supabase";
+import { useAuth } from "@/components/auth-provider";
+import { BrandMark } from "@/components/brand";
+import { CountUp } from "@/components/count-up";
+import {
+  ScenarioPills,
+  scenarioHint,
+  scenarioLabel,
+  type ScenarioId,
+} from "@/components/scenario-pills";
+import { CameraCapture } from "@/components/camera-capture";
+import { FoodResultDrawer } from "@/components/food-result-drawer";
+import { PaywallDialog } from "@/components/paywall-dialog";
+import { MacroDeficitCard } from "@/components/macro-deficit-card";
 
 export default function HomePage() {
-  const [selectedScenario, setSelectedScenario] = useState<string>('')
-  const [showCamera, setShowCamera] = useState(false)
-  const [showResults, setShowResults] = useState(false)
-  const [showPaywall, setShowPaywall] = useState(false)
-  
-  const { todayCalories, caloriesTarget, updateTodayTotals } = useAppStore()
-  const remaining = caloriesTarget - todayCalories
-  const progress = Math.min(100, (todayCalories / caloriesTarget) * 100)
+  const [selectedScenario, setSelectedScenario] = useState<ScenarioId | "">("");
+  const [showCamera, setShowCamera] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
 
-  const refreshTotals = async () => {
-    console.log('[HomePage] refreshTotals called')
-    const logs = await getTodayLogs()
-    console.log('[HomePage] Got logs:', logs.length, logs)
-    const totals = logs.reduce(
-      (acc, log) => ({
-        calories: acc.calories + log.calories,
-        protein: acc.protein + log.protein,
-        carbs: acc.carbs + log.carbs,
-        fat: acc.fat + log.fat
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 }
-    )
-    console.log('[HomePage] Updating totals:', totals)
-    updateTodayTotals(totals.calories, totals.protein, totals.carbs, totals.fat)
-  }
+  const { demo } = useAuth();
+  const { todayCalories, caloriesTarget, updateTodayTotals, resultId } = useAppStore();
+
+  const remaining = Math.max(0, caloriesTarget - todayCalories);
+  const progress = Math.min(100, (todayCalories / Math.max(1, caloriesTarget)) * 100);
+
+  const refreshTotals = useCallback(async () => {
+    try {
+      const logs = await getTodayLogs();
+      const totals = logs.reduce(
+        (acc, log) => ({
+          calories: acc.calories + log.calories,
+          protein: acc.protein + log.protein,
+          carbs: acc.carbs + log.carbs,
+          fat: acc.fat + log.fat,
+        }),
+        { calories: 0, protein: 0, carbs: 0, fat: 0 },
+      );
+      updateTodayTotals(totals.calories, totals.protein, totals.carbs, totals.fat);
+    } catch {
+      // Keep the last known totals if the network is unavailable.
+    }
+  }, [updateTodayTotals]);
+
+  const contextLabel = scenarioLabel(selectedScenario);
 
   return (
     <>
-      <div className="px-6 py-8 space-y-8">
-        {/* Header - Premium Style */}
-        <header className="flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <span className="text-3xl">🥑</span>
-            <h1 className="text-2xl font-black text-zinc-900 tracking-tight">NutriSnap</h1>
-          </div>
-          <Link href="/profile">
-            <div className="w-10 h-10 bg-gradient-to-tr from-emerald-100 to-emerald-50 rounded-full flex items-center justify-center border-2 border-white shadow-sm hover:shadow-md hover:scale-105 transition-all cursor-pointer">
-              <span className="text-emerald-700 font-bold">我</span>
-            </div>
+      <div className="px-5 pb-8 pt-6">
+        <header className="flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="NutriSnap 首页">
+            <BrandMark className="h-9 w-9" />
+            <span className="flex flex-col">
+              <h1 className="text-[17px] font-semibold leading-none tracking-[-0.02em]">
+                NutriSnap
+              </h1>
+              <span className="mt-1 text-[11px] leading-none text-ink-soft">
+                吃得明白，不必计算
+              </span>
+            </span>
           </Link>
+          <div className="flex items-center gap-2">
+            {demo && (
+              <span className="rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-ink-soft">
+                本地演示
+              </span>
+            )}
+            <Link
+              href="/profile"
+              aria-label="打开个人档案"
+              className="grid h-10 w-10 place-items-center rounded-full border border-line bg-paper text-ink-soft transition-all duration-200 hover:text-ink active:scale-95"
+            >
+              <UserRound size={19} strokeWidth={1.8} />
+            </Link>
+          </div>
         </header>
 
-        {/* Core Dashboard Card - With Decorative Glows */}
-        <section className="relative z-10">
-          <div className="bg-white rounded-[2rem] p-8 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-zinc-100 relative overflow-hidden">
-            {/* Decorative background glows */}
-            <div className="absolute -top-20 -left-20 w-40 h-40 bg-emerald-100/40 rounded-full blur-3xl -z-10"></div>
-            <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-teal-100/40 rounded-full blur-3xl -z-10"></div>
-
-            <h2 className="text-zinc-500 font-medium mb-1 tracking-wide uppercase text-xs">今日剩余热量</h2>
-            {/* Ultra-large number emphasis */}
-            <div className="flex items-baseline justify-center gap-2">
-              <span className="text-7xl font-black text-zinc-900 tracking-tighter leading-none">
-                {remaining > 0 ? remaining : 0}
-              </span>
-              <span className="text-xl text-zinc-400 font-medium">kcal</span>
-            </div>
-
-            {/* Enhanced progress bar with gradient */}
-            <div className="mt-8 h-4 bg-zinc-100 rounded-full overflow-hidden p-1">
-              <div 
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full shadow-sm relative transition-all duration-500"
-                style={{ width: `${Math.min(progress, 100)}%` }}
+        <section
+          aria-labelledby="today-energy"
+          className="animate-rise relative mt-7 overflow-hidden rounded-[30px] bg-ink px-6 pb-6 pt-6 text-[#f4f1e7] shadow-[0_28px_60px_-32px_rgba(23,32,27,0.7)]"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(47,154,111,0.55),transparent_65%)]"
+          />
+          <div className="relative">
+            <div className="flex items-center justify-between">
+              <h2
+                id="today-energy"
+                className="text-[12px] font-medium tracking-[0.14em] text-[#b9c9bf]"
               >
-                {/* Progress glow dot */}
-                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-white/80 rounded-full mr-1"></div>
-              </div>
+                今日还可摄入
+              </h2>
+              <span className="tabular text-[11px] text-[#8fa297]">{Math.round(progress)}%</span>
             </div>
-            <div className="mt-3 flex justify-between text-xs font-medium text-zinc-400 px-1">
-              <span>已摄入 {todayCalories}</span>
-              <span>目标 {caloriesTarget}</span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <CountUp
+                value={remaining}
+                className="tabular text-[68px] font-semibold leading-[0.92] tracking-[-0.055em]"
+              />
+              <span className="pb-1 text-[15px] font-medium text-[#a9bdb1]">kcal</span>
+            </div>
+            <div className="mt-7">
+              <div
+                className="h-[5px] overflow-hidden rounded-full bg-white/[0.12]"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(caloriesTarget)}
+                aria-valuenow={Math.round(todayCalories)}
+                aria-label="今日热量摄入进度"
+              >
+                <div
+                  className="h-full rounded-full bg-[linear-gradient(90deg,#3aa77d,#9ed8b8)] transition-[width] duration-1000 ease-out"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <div className="mt-3 flex items-center justify-between text-[12px] text-[#b9c9bf]">
+                <span>
+                  已摄入{" "}
+                  <span className="tabular font-medium text-[#f4f1e7]">
+                    <CountUp value={Math.round(todayCalories)} />
+                  </span>{" "}
+                  kcal
+                </span>
+                <span>
+                  目标 <span className="tabular text-[#f4f1e7]">{caloriesTarget}</span> kcal
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Macro Deficit Card - Enhanced */}
-        <MacroDeficitCard />
+        <div className="animate-rise mt-4 [animation-delay:80ms]">
+          <MacroDeficitCard />
+        </div>
 
+        <section
+          aria-labelledby="scene-title"
+          className="animate-rise mt-7 [animation-delay:140ms]"
+        >
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 id="scene-title" className="text-[15px] font-semibold tracking-tight">
+              这一餐在哪吃
+            </h2>
+            <span className="text-[12px] text-ink-soft">场景会影响 AI 的建议</span>
+          </div>
+          <ScenarioPills selected={selectedScenario} onSelect={setSelectedScenario} />
+          <p className="mt-3 min-h-[2.5rem] px-1 text-[12px] leading-relaxed text-ink-soft">
+            {scenarioHint(selectedScenario) ??
+              "选一个最接近的场景，拍下食物后，建议会更贴合你手边的选择。"}
+          </p>
+        </section>
 
+        <button
+          type="button"
+          onClick={() => setShowCamera(true)}
+          className="animate-rise mt-5 flex h-[54px] w-full items-center justify-between rounded-[22px] bg-primary px-5 text-[#f8f5ec] shadow-[0_20px_40px_-24px_rgba(23,134,92,0.9)] transition-all duration-200 hover:bg-[#136f4c] active:scale-[0.985] [animation-delay:200ms]"
+        >
+          <span className="flex items-center gap-2.5 text-[15px] font-medium">
+            <Camera size={19} strokeWidth={1.9} />
+            拍下这一餐
+          </span>
+          <ChevronRight size={18} aria-hidden="true" className="opacity-80" />
+        </button>
       </div>
 
-      {/* Camera Capture */}
       {showCamera && (
-        <CameraCapture 
-          context={selectedScenario}
-          onAnalysisComplete={() => setShowResults(true)}
+        <CameraCapture
+          context={contextLabel}
+          onClose={() => setShowCamera(false)}
+          onAnalysisComplete={() => {
+            setShowCamera(false);
+            setShowResults(true);
+          }}
           onPaywallTrigger={() => setShowPaywall(true)}
         />
       )}
 
-      {/* Result Drawer */}
       <FoodResultDrawer
+        key={resultId}
         open={showResults}
-        onClose={() => {
-          setShowResults(false)
-          setShowCamera(false)
-        }}
+        onClose={() => setShowResults(false)}
         onSaved={refreshTotals}
       />
 
-      {/* Paywall Dialog */}
-      <PaywallDialog 
-        open={showPaywall} 
-        onClose={() => setShowPaywall(false)} 
-      />
+      <PaywallDialog open={showPaywall} onClose={() => setShowPaywall(false)} />
 
-      {/* Modern Bottom Navigation - Premium FAB Style */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-zinc-100 pb-safe pt-3 px-8 flex justify-around items-center z-50 max-w-md mx-auto">
-        <Link href="/chat">
-          <button className="flex flex-col items-center text-zinc-400 hover:text-emerald-600 transition-colors">
-            <Bot size={24} strokeWidth={2.5} />
-          </button>
-        </Link>
-
-        {/* Core Floating Action Button (FAB) - Enhanced */}
-        <div className="relative -top-8 group">
-          <button 
-            onClick={() => setShowCamera(true)}
-            className="bg-gradient-to-tr from-emerald-500 to-teal-400 text-white p-5 rounded-[1.2rem] shadow-xl shadow-emerald-200/50 border-[4px] border-white transition-all active:scale-90 group-hover:shadow-2xl group-hover:shadow-emerald-300/50 group-hover:-translate-y-1"
+      <nav
+        aria-label="主导航"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+      >
+        <div className="flex items-center justify-between rounded-[26px] border border-line/80 bg-paper/90 px-8 py-2.5 shadow-[0_18px_50px_-18px_rgba(23,32,27,0.35)] backdrop-blur-xl">
+          <Link
+            href="/chat"
+            aria-label="问问 AI 营养师"
+            className="flex w-12 flex-col items-center gap-1 text-ink-soft transition-colors hover:text-ink"
           >
-            <Camera size={30} strokeWidth={2} />
-          </button>
-        </div>
+            <Bot size={22} strokeWidth={1.8} />
+            <span className="text-[10.5px]">问一问</span>
+          </Link>
 
-        <Link href="/stats">
-          <button className="flex flex-col items-center text-zinc-400 hover:text-emerald-600 transition-colors">
-            <FileText size={24} strokeWidth={2.5} />
+          <button
+            type="button"
+            onClick={() => setShowCamera(true)}
+            aria-label="拍照记录一餐"
+            className="relative -mt-9 grid h-16 w-16 place-items-center rounded-[22px] bg-ink text-[#f3f1ea] shadow-[0_18px_34px_-16px_rgba(23,32,27,0.8)] ring-[5px] ring-canvas transition-all duration-200 hover:bg-primary active:scale-95"
+          >
+            <Camera size={26} strokeWidth={1.7} />
           </button>
-        </Link>
+
+          <Link
+            href="/stats"
+            aria-label="查看今日统计"
+            className="flex w-12 flex-col items-center gap-1 text-ink-soft transition-colors hover:text-ink"
+          >
+            <BarChart3 size={22} strokeWidth={1.8} />
+            <span className="text-[10.5px]">统计</span>
+          </Link>
+        </div>
       </nav>
     </>
-  )
+  );
 }
