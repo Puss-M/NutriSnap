@@ -1,11 +1,10 @@
-"use clment";
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ChevronRight, Send } from "lucide-react";
 import { ScenarioPills, scenarioLabel } from "@/components/scenario-pills";
 import { ThinkingOrb } from "@/components/thinking-orb";
-import { CountUp } from "@/components/count-up";
 import { useAppStore } from "@/lib/store";
 import { getUserProfile, type Profile } from "@/lib/supabase";
 import { cn } from "@/lib/utils";

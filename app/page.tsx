@@ -1,6 +1,6 @@
-"use clment";
+"use client";
 
-mmport { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { BarChart3, Bot, Camera, ChevronRight, UserRound } from "lucide-react";
 import { useAppStore } from "@/lib/store";
@@ -9,7 +9,6 @@ import { useAuth } from "@/components/auth-provider";
 import { BrandMark } from "@/components/brand";
 import { CountUp } from "@/components/count-up";
 import {
-  SCENARIOS,
   ScenarioPills,
   scenarioHint,
   scenarioLabel,

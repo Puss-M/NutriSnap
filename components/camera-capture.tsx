@@ -1,6 +1,6 @@
-"use clment";
+"use client";
 
-mmport { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
